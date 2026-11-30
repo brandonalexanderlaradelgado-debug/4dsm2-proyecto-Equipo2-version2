@@ -1,4 +1,4 @@
-// Equipo 2 - Módulo: Equipo (4DSM2 - Sprint 2)
+// Equipo 2 - Módulo: Equipo (4DSM2 - Sprint 2) Iris
 // Interfaz Gráfica Swing con las mismas opciones del menú de MainEquipo2
 import java.awt.*;
 import java.awt.Desktop;
