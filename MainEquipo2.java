@@ -37,10 +37,10 @@ public class MainEquipo2 {
         Map<String, ColaEspera<Alumno>> colasPorEquipo = new HashMap<>();
         ArbolEquipos arbolEquipos = new ArbolEquipos();
 
-        // Sin datos inventados: las reservaciones (y los equipos que mencionan) vienen del servicio del profesor
+        // Sin datos inventados: las reservaciones y equipos en el servicio.
         cargarReservacionesDelServicio(gestorReservaciones, equipos, colasPorEquipo, arbolEquipos);
 
-        // 4. MENÚ PRINCIPAL INTERACTIVO DE CONSOLA (BRANDON)
+        // 4. MENÚ PRINCIPAL INTERACTIVO DE CONSOLA 
         int opcion = 0;
         do {
             imprimirMenu();
