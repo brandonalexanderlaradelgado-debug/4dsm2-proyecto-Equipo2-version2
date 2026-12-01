@@ -4,6 +4,7 @@ import java.awt.*;
 import java.awt.Desktop;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,6 +20,7 @@ import javax.swing.table.JTableHeader;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
+import javax.swing.tree.TreePath;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -44,7 +46,10 @@ public class InterfazEquipo2 extends JFrame {
     // Servicios externos
     private JLabel lblEstadoServidor;
 
-    private JTabbedPane pestanas;
+    // Navegación por secciones (CardLayout)
+    private JPanel panelCards;
+    private CardLayout layoutCards;
+    private final Map<String, JButton> botonesSeccion = new HashMap<>();
 
     // Opción 1: Consultar estado de equipos
     private JTextField txtIdConsulta;
@@ -66,32 +71,56 @@ public class InterfazEquipo2 extends JFrame {
     private JTextField txtMatriculaRes, txtFechaRes, txtHoraRes, txtHoraFinRes;
     private DefaultTableModel modeloTablaRes;
 
+    private static void configurarFuenteGlobal() {
+        Font base = new Font("Arial", Font.PLAIN, 16);
+        UIManager.put("defaultFont", base);
+        String[] claves = {
+            "Label.font", "Button.font", "CheckBox.font", "RadioButton.font", "ComboBox.font",
+            "TextField.font", "PasswordField.font", "TextArea.font", "TitledBorder.font",
+            "OptionPane.font", "OptionPane.messageFont", "ToolTip.font", "TabbedPane.font",
+            "Table.font", "TableHeader.font", "Tree.font", "List.font", "ScrollPane.font", "Viewport.font"
+        };
+        for (String clave : claves) {
+            UIManager.put(clave, base);
+        }
+    }
+
     @SuppressWarnings("this-escape")
     public InterfazEquipo2() {
+        configurarFuenteGlobal();
         cargarDatosDelMain();
 
         setTitle("Sistema de Gestión de Laboratorios · Equipo 2 (4DSM2)");
-        setSize(980, 650);
-        setMinimumSize(new Dimension(880, 580));
+        setSize(1180, 800);
+        setMinimumSize(new Dimension(1020, 700));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         getContentPane().setBackground(COLOR_FONDO);
         setLayout(new BorderLayout());
 
+        panelCards = new JPanel(new CardLayout());
+        layoutCards = (CardLayout) panelCards.getLayout();
+        panelCards.setBackground(COLOR_FONDO);
+        panelCards.add(crearPanelConsultaEstado(), "consulta");
+        panelCards.add(crearPanelOperacionesEquipo(), "operaciones");
+        panelCards.add(crearPanelArbol(), "arbol");
+        panelCards.add(crearPanelReservaciones(), "reservaciones");
+        panelCards.add(crearPanelEndpoints(), "servicios");
+        layoutCards.show(panelCards, "consulta");
+
+        JPanel lateral = crearMenuLateral();
+
+        JPanel centro = new JPanel(new BorderLayout());
+        centro.setBackground(COLOR_FONDO);
+        centro.setBorder(new EmptyBorder(12, 16, 14, 16));
+        centro.add(panelCards, BorderLayout.CENTER);
+
+        JPanel contenido = new JPanel(new BorderLayout());
+        contenido.add(lateral, BorderLayout.WEST);
+        contenido.add(centro, BorderLayout.CENTER);
+
         add(crearEncabezado(), BorderLayout.NORTH);
-
-        pestanas = new JTabbedPane();
-        pestanas.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        pestanas.setBackground(COLOR_FONDO);
-        pestanas.setBorder(new EmptyBorder(10, 14, 14, 14));
-
-        pestanas.addTab("Consultar Estado", crearPanelConsultaEstado());
-        pestanas.addTab("Solicitar / Cola / Liberar", crearPanelOperacionesEquipo());
-        pestanas.addTab("Árbol Labs (HU-D06)", crearPanelArbol());
-        pestanas.addTab("Reservaciones (HU-D05)", crearPanelReservaciones());
-        pestanas.addTab("Servicios externos", crearPanelEndpoints());
-
-        add(pestanas, BorderLayout.CENTER);
+        add(contenido, BorderLayout.CENTER);
 
         refrescarCombosEquipos();
         consultarEstadoEquipos("");
@@ -109,19 +138,19 @@ public class InterfazEquipo2 extends JFrame {
 
         JLabel titulo = new JLabel("EQUIPOS DE LABORATORIO");
         titulo.setForeground(Color.WHITE);
-        titulo.setFont(new Font("Segoe UI", Font.BOLD, 19));
+        titulo.setFont(new Font("Arial", Font.BOLD, 22));
 
         JLabel subtitulo = new JLabel("Solicita un equipo para usarlo " + diccionarioInscritos.size());
         subtitulo.setForeground(new Color(191, 219, 254));
-        subtitulo.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        subtitulo.setFont(new Font("Arial", Font.PLAIN, 17));
 
         JPanel textos = new JPanel(new GridLayout(2, 1, 0, 2));
         textos.setOpaque(false);
         textos.add(titulo);
         textos.add(subtitulo);
 
-        JButton btnSalir = new JButton("6. Salir");
-        btnSalir.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        JButton btnSalir = new JButton("Salir");
+        btnSalir.setFont(new Font("Arial", Font.BOLD, 16));
         btnSalir.setBackground(new Color(185, 28, 28));
         btnSalir.setForeground(Color.WHITE);
         btnSalir.setFocusPainted(false);
@@ -133,8 +162,16 @@ public class InterfazEquipo2 extends JFrame {
             System.exit(0);
         });
 
+        JButton btnServicios = crearBoton("Servicios externos", COLOR_ACENTO);
+        btnServicios.addActionListener(e -> mostrarSeccion("servicios"));
+
+        JPanel botonesHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        botonesHeader.setOpaque(false);
+        botonesHeader.add(btnServicios);
+        botonesHeader.add(btnSalir);
+
         header.add(textos, BorderLayout.WEST);
-        header.add(btnSalir, BorderLayout.EAST);
+        header.add(botonesHeader, BorderLayout.EAST);
         return header;
     }
 
@@ -239,7 +276,8 @@ public class InterfazEquipo2 extends JFrame {
         contenedor.setBackground(COLOR_FONDO);
         contenedor.setBorder(new EmptyBorder(12, 8, 8, 8));
 
-        JPanel cardFiltro = crearTarjeta("1. Consultar estado de equipos");
+        JPanel cardFiltro = crearTarjeta("Consultar estado de equipos",
+                "Escribe el ID de un equipo (ej. EQ-01) o déjalo vacío para ver el estado general.");
         JPanel fila = new JPanel(new BorderLayout(10, 0));
         fila.setOpaque(false);
 
@@ -261,7 +299,7 @@ public class InterfazEquipo2 extends JFrame {
         JPanel cardResultado = crearTarjeta("Detalle de Equipos y Fila de Espera");
         areaConsultaEstado = new JTextArea();
         areaConsultaEstado.setEditable(false);
-        areaConsultaEstado.setFont(new Font("Consolas", Font.PLAIN, 13));
+        areaConsultaEstado.setFont(new Font("Arial", Font.PLAIN, 17));
         areaConsultaEstado.setBackground(new Color(248, 250, 252));
         areaConsultaEstado.setBorder(new EmptyBorder(10, 10, 10, 10));
         cardResultado.add(new JScrollPane(areaConsultaEstado), BorderLayout.CENTER);
@@ -324,10 +362,11 @@ public class InterfazEquipo2 extends JFrame {
         contenedor.setBackground(COLOR_FONDO);
         contenedor.setBorder(new EmptyBorder(12, 8, 8, 8));
 
-        JPanel cardForm = crearTarjeta("Operaciones de Equipo (Opciones 2, 3 y 4 del Menú)");
-        cardForm.setPreferredSize(new Dimension(390, 0));
+        JPanel cardForm = crearTarjeta("Solicitar, formar en cola y liberar equipo",
+                "Elige la matrícula del alumno y el equipo, luego ejecuta la acción deseada.");
+        cardForm.setPreferredSize(new Dimension(500, 0));
 
-        JPanel campos = new JPanel(new GridLayout(8, 1, 5, 5));
+        JPanel campos = new JPanel(new GridBagLayout());
         campos.setOpaque(false);
 
         txtMatriculaOp = crearInput();
@@ -355,18 +394,24 @@ public class InterfazEquipo2 extends JFrame {
             }
         });
 
-        JButton btnOp2Solicitar = crearBoton("2. Solicitar / Reservar Equipo", COLOR_ACENTO);
-        JButton btnOp3FormarCola = crearBoton("3. Formarse en Cola de Espera", COLOR_ALERTA);
-        JButton btnOp4Liberar = crearBoton("4. Liberar Equipo (Siguiente en Cola)", COLOR_EXITO);
+        JButton btnOp2Solicitar = crearBoton("Solicitar / Reservar Equipo", COLOR_ACENTO);
+        JButton btnOp3FormarCola = crearBoton("Formarse en Cola de Espera", COLOR_ALERTA);
+        JButton btnOp4Liberar = crearBoton("Liberar Equipo (Siguiente en Cola)", COLOR_EXITO);
 
-        campos.add(crearEtiqueta("Matrícula del Alumno (inscrito):"));
-        campos.add(txtMatriculaOp);
-        campos.add(crearEtiqueta("Alumno Encontrado:"));
-        campos.add(txtNombreOp);
-        campos.add(crearEtiqueta("Seleccionar Equipo Registrado:"));
-        campos.add(comboEquiposOp);
-        campos.add(crearEtiqueta("ID del Equipo (ej. EQ-01):"));
-        campos.add(txtIdEquipoOp);
+        GridBagConstraints gbcCampos = new GridBagConstraints();
+        gbcCampos.insets = new Insets(4, 8, 4, 8);
+        gbcCampos.fill = GridBagConstraints.HORIZONTAL;
+        gbcCampos.weightx = 0.5;
+        gbcCampos.anchor = GridBagConstraints.NORTH;
+
+        gbcCampos.gridx = 0; gbcCampos.gridy = 0;
+        campos.add(campoConEtiqueta("Matrícula del alumno (inscrito):", txtMatriculaOp), gbcCampos);
+        gbcCampos.gridx = 1;
+        campos.add(campoConEtiqueta("Alumno encontrado:", txtNombreOp), gbcCampos);
+        gbcCampos.gridy = 1; gbcCampos.gridx = 0;
+        campos.add(campoConEtiqueta("Equipo registrado:", comboEquiposOp), gbcCampos);
+        gbcCampos.gridx = 1;
+        campos.add(campoConEtiqueta("ID del equipo (ej. EQ-01):", txtIdEquipoOp), gbcCampos);
 
         JPanel panelBotones = new JPanel(new GridLayout(3, 1, 0, 7));
         panelBotones.setOpaque(false);
@@ -381,10 +426,10 @@ public class InterfazEquipo2 extends JFrame {
         JPanel cardBitacora = crearTarjeta("Registro de Ejecución");
         areaBitacoraOp = new JTextArea();
         areaBitacoraOp.setEditable(false);
-        areaBitacoraOp.setFont(new Font("Consolas", Font.PLAIN, 13));
+        areaBitacoraOp.setFont(new Font("Arial", Font.PLAIN, 17));
         areaBitacoraOp.setBackground(new Color(248, 250, 252));
         areaBitacoraOp.setBorder(new EmptyBorder(10, 10, 10, 10));
-        areaBitacoraOp.setText("Listo para ejecutar las opciones 2, 3 y 4 del menú.\n"
+        areaBitacoraOp.setText("Listo para solicitar equipos, formar colas de espera y liberar equipos.\n"
                 + "Ejemplo de matrícula inscrita: 20261078, 20261001, 20261002, 20261003, 2526160001.\n");
         cardBitacora.add(new JScrollPane(areaBitacoraOp), BorderLayout.CENTER);
 
@@ -410,7 +455,7 @@ public class InterfazEquipo2 extends JFrame {
             if (eqSol.isOcupado()) {
                 String msg = "[Estado] El equipo " + idSol + " se encuentra actualmente OCUPADO.\n"
                         + "[Aviso] No es posible la asignación directa.\n"
-                        + "Use la opción 3 para formarse en la cola de espera.";
+                        + "Use el botón \"Formarse en Cola de Espera\".";
                 logOperacion(msg);
                 JOptionPane.showMessageDialog(this, msg, "Equipo Ocupado", JOptionPane.WARNING_MESSAGE);
             } else {
@@ -463,7 +508,7 @@ public class InterfazEquipo2 extends JFrame {
                 }
             } else {
                 String msg = "[Estado] El equipo " + idCola + " se encuentra actualmente LIBRE.\n"
-                        + "[Aviso] No es necesario formarse en la cola. Puede solicitarlo directamente con la opción 2.";
+                        + "[Aviso] No es necesario formarse en la cola. Puede solicitarlo directamente con el botón \"Solicitar / Reservar Equipo\".";
                 logOperacion(msg);
                 JOptionPane.showMessageDialog(this, msg);
             }
@@ -513,19 +558,34 @@ public class InterfazEquipo2 extends JFrame {
         contenedor.setBackground(COLOR_FONDO);
         contenedor.setBorder(new EmptyBorder(12, 8, 8, 8));
 
-        JPanel cardArbol = crearTarjeta("Jerarquía: Raíz → Laboratorios → Equipos");
+        JPanel cardArbol = crearTarjeta("Jerarquía: Raíz → Laboratorios → Equipos",
+                "Explora la estructura de laboratorios y los equipos que contiene cada uno.");
         treeLaboratorios = new JTree();
-        treeLaboratorios.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        treeLaboratorios.setFont(new Font("Arial", Font.PLAIN, 18));
         treeLaboratorios.setRowHeight(26);
         DefaultTreeCellRenderer renderer = (DefaultTreeCellRenderer) treeLaboratorios.getCellRenderer();
-        renderer.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        renderer.setFont(new Font("Arial", Font.PLAIN, 17));
         cardArbol.add(new JScrollPane(treeLaboratorios), BorderLayout.CENTER);
+
+        // Al hacer clic en un equipo del árbol se muestra quién lo está usando
+        treeLaboratorios.addTreeSelectionListener(e -> {
+            TreePath ruta = e.getNewLeadSelectionPath();
+            if (ruta == null) return;
+            Object contenido = ((DefaultMutableTreeNode) ruta.getLastPathComponent()).getUserObject();
+            if (!(contenido instanceof String)) return;
+            String texto = ((String) contenido).trim();
+            if (!texto.startsWith("[") || !texto.contains("]")) return;
+            String idEquipo = texto.substring(1, texto.indexOf(']')).trim();
+            if (equipos.containsKey(idEquipo)) {
+                mostrarInfoEquipoEnArbol(idEquipo);
+            }
+        });
 
         JPanel panelDerecho = new JPanel(new BorderLayout(0, 12));
         panelDerecho.setOpaque(false);
         panelDerecho.setPreferredSize(new Dimension(380, 0));
 
-        JPanel cardSub = crearTarjeta("5. Consultar árbol de laboratorios y equipos");
+        JPanel cardSub = crearTarjeta("Consulta del árbol");
         JPanel formSub = new JPanel(new GridLayout(4, 1, 6, 6));
         formSub.setOpaque(false);
 
@@ -557,7 +617,7 @@ public class InterfazEquipo2 extends JFrame {
         JPanel cardSalida = crearTarjeta("Resultado de Consulta (HU-D06)");
         areaSalidaArbol = new JTextArea();
         areaSalidaArbol.setEditable(false);
-        areaSalidaArbol.setFont(new Font("Consolas", Font.PLAIN, 12));
+        areaSalidaArbol.setFont(new Font("Arial", Font.PLAIN, 16));
         areaSalidaArbol.setBackground(new Color(248, 250, 252));
         areaSalidaArbol.setBorder(new EmptyBorder(8, 8, 8, 8));
         cardSalida.add(new JScrollPane(areaSalidaArbol), BorderLayout.CENTER);
@@ -636,6 +696,33 @@ public class InterfazEquipo2 extends JFrame {
         areaSalidaArbol.setText(sb.toString());
     }
 
+    // Muestra en el panel de resultados quién está usando el equipo seleccionado en el árbol
+    private void mostrarInfoEquipoEnArbol(String idEquipo) {
+        Equipo eq = equipos.get(idEquipo);
+        if (eq == null) return;
+        StringBuilder sb = new StringBuilder();
+        sb.append("=== EQUIPO ").append(idEquipo).append(" ===\n");
+        sb.append("Nombre: ").append(eq.getNombre()).append("\n");
+        sb.append("Laboratorio: ").append(eq.getLaboratorio()).append("\n");
+        sb.append("Estado: ").append(eq.isOcupado() ? "OCUPADO" : "LIBRE").append("\n");
+        if (eq.isOcupado() && eq.getAlumnoActual() != null) {
+            Alumno al = eq.getAlumnoActual();
+            sb.append("\nAlumno que lo está utilizando:\n");
+            sb.append("  Nombre: ").append(al.getNombre()).append("\n");
+            sb.append("  Matrícula: ").append(al.getMatricula()).append("\n");
+            sb.append("  Grupo: ").append(al.getGrupo()).append("\n");
+        } else if (!eq.isOcupado()) {
+            sb.append("\nEl equipo está libre, nadie lo está utilizando.");
+        }
+        ColaEspera<Alumno> cola = colasPorEquipo.get(idEquipo);
+        int enEspera = (cola != null) ? cola.getTamano() : 0;
+        sb.append("\n\nAlumnos en cola de espera: ").append(enEspera).append("\n");
+        if (cola != null && !cola.estaVacia()) {
+            sb.append("Fila: ").append(cola.mostrarCola());
+        }
+        areaSalidaArbol.setText(sb.toString());
+    }
+
     private NodoArbol buscarNodoLaboratorioDesdeRaiz(String nombreLab) {
         if (nombreLab == null) return null;
         NodoArbol labActual = arbolEquipos.getRaiz().getPrimerHijo();
@@ -677,13 +764,15 @@ public class InterfazEquipo2 extends JFrame {
         contenedor.setBackground(COLOR_FONDO);
         contenedor.setBorder(new EmptyBorder(12, 8, 8, 8));
 
-        JPanel cardForm = crearTarjeta("Reservaciones Ordenadas por Fecha y Hora (RN-D04)");
-        JPanel form = new JPanel(new GridLayout(2, 6, 10, 8));
+        JPanel cardForm = crearTarjeta("Reservaciones ordenadas por fecha y hora (RN-D04)",
+                "Agenda una reservación para un equipo; el sistema valida que no haya empalmes de horario.");
+        JPanel form = new JPanel(new GridBagLayout());
         form.setOpaque(false);
 
         comboEquiposRes = new JComboBox<>();
         estilizarCampo(comboEquiposRes);
         comboEquiposRes.setEditable(true); // el servicio no tiene catálogo de equipos: se puede escribir el ID
+        comboEquiposRes.setToolTipText("Escribe el ID del equipo o elige uno de la lista");
         txtMatriculaRes = crearInput();
         txtFechaRes = crearInput();
         txtFechaRes.setText("2026-11-25");
@@ -691,21 +780,30 @@ public class InterfazEquipo2 extends JFrame {
         txtHoraRes.setText("10:00");
         txtHoraFinRes = crearInput();
         txtHoraFinRes.setText("11:00");
-        JButton btnReservar = crearBoton("Registrar y Ordenar", COLOR_EXITO);
+        JButton btnReservar = crearBoton("Registrar reservación", COLOR_EXITO);
 
-        form.add(crearEtiqueta("Equipo:"));
-        form.add(crearEtiqueta("Matrícula Alumno:"));
-        form.add(crearEtiqueta("Fecha (AAAA-MM-DD):"));
-        form.add(crearEtiqueta("Hora Inicio (HH:MM):"));
-        form.add(crearEtiqueta("Hora Fin (HH:MM):"));
-        form.add(new JLabel());
+        GridBagConstraints gbcRes = new GridBagConstraints();
+        gbcRes.insets = new Insets(4, 8, 4, 8);
+        gbcRes.fill = GridBagConstraints.HORIZONTAL;
+        gbcRes.weightx = 1.0 / 3.0;
+        gbcRes.gridy = 0;
 
-        form.add(comboEquiposRes);
-        form.add(txtMatriculaRes);
-        form.add(txtFechaRes);
-        form.add(txtHoraRes);
-        form.add(txtHoraFinRes);
-        form.add(btnReservar);
+        gbcRes.gridx = 0;
+        form.add(campoConEtiqueta("Equipo:", comboEquiposRes), gbcRes);
+        gbcRes.gridx = 1;
+        form.add(campoConEtiqueta("Matrícula del alumno:", txtMatriculaRes), gbcRes);
+        gbcRes.gridx = 2;
+        form.add(campoConEtiqueta("Fecha (AAAA-MM-DD):", txtFechaRes), gbcRes);
+
+        gbcRes.gridy = 1;
+        gbcRes.gridx = 0;
+        form.add(campoConEtiqueta("Hora inicio (HH:MM):", txtHoraRes), gbcRes);
+        gbcRes.gridx = 1;
+        form.add(campoConEtiqueta("Hora fin (HH:MM):", txtHoraFinRes), gbcRes);
+        gbcRes.gridx = 2;
+        gbcRes.weightx = 0;
+        gbcRes.anchor = GridBagConstraints.WEST;
+        form.add(btnReservar, gbcRes);
 
         cardForm.add(form, BorderLayout.CENTER);
 
@@ -718,13 +816,13 @@ public class InterfazEquipo2 extends JFrame {
 
         JTable tabla = new JTable(modeloTablaRes);
         tabla.setRowHeight(28);
-        tabla.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        tabla.setFont(new Font("Arial", Font.PLAIN, 17));
         tabla.setGridColor(COLOR_BORDE);
 
         JTableHeader headerTabla = tabla.getTableHeader();
         headerTabla.setBackground(COLOR_PRIMARIO);
         headerTabla.setForeground(Color.WHITE);
-        headerTabla.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        headerTabla.setFont(new Font("Arial", Font.BOLD, 17));
 
         DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer();
         centerRenderer.setHorizontalAlignment(JLabel.CENTER);
@@ -895,6 +993,10 @@ public class InterfazEquipo2 extends JFrame {
     }
 
     private JPanel crearTarjeta(String titulo) {
+        return crearTarjeta(titulo, null);
+    }
+
+    private JPanel crearTarjeta(String titulo, String descripcion) {
         JPanel card = new JPanel(new BorderLayout(8, 10));
         card.setBackground(COLOR_TARJETA);
         card.setBorder(BorderFactory.createCompoundBorder(
@@ -902,28 +1004,62 @@ public class InterfazEquipo2 extends JFrame {
                 new EmptyBorder(14, 16, 14, 16)
         ));
 
+        JPanel encabezado = new JPanel();
+        encabezado.setLayout(new BoxLayout(encabezado, BoxLayout.Y_AXIS));
+        encabezado.setOpaque(false);
+
         JLabel lblTitulo = new JLabel(titulo);
-        lblTitulo.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        lblTitulo.setFont(new Font("Arial", Font.BOLD, 18));
         lblTitulo.setForeground(COLOR_PRIMARIO);
+        lblTitulo.setAlignmentX(Component.LEFT_ALIGNMENT);
         lblTitulo.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, COLOR_BORDE),
                 new EmptyBorder(0, 0, 8, 0)
         ));
+        encabezado.add(lblTitulo);
 
-        card.add(lblTitulo, BorderLayout.NORTH);
+        if (descripcion != null && !descripcion.isEmpty()) {
+            JLabel lblDesc = new JLabel(descripcion);
+            lblDesc.setFont(new Font("Arial", Font.PLAIN, 15));
+            lblDesc.setForeground(new Color(100, 116, 139));
+            lblDesc.setAlignmentX(Component.LEFT_ALIGNMENT);
+            lblDesc.setBorder(new EmptyBorder(6, 0, 0, 0));
+            encabezado.add(lblDesc);
+        }
+
+        card.add(encabezado, BorderLayout.NORTH);
         return card;
     }
 
     private JLabel crearEtiqueta(String texto) {
         JLabel lbl = new JLabel(texto);
-        lbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        lbl.setFont(new Font("Arial", Font.BOLD, 16));
         lbl.setForeground(COLOR_TEXTO);
         return lbl;
     }
 
+    // Campo con su etiqueta pequeña encima: más legible que etiqueta y campo en filas separadas
+    private JPanel campoConEtiqueta(String texto, JComponent campo) {
+        JPanel contenedor = new JPanel();
+        contenedor.setLayout(new BoxLayout(contenedor, BoxLayout.Y_AXIS));
+        contenedor.setOpaque(false);
+
+        JLabel lbl = new JLabel(texto);
+        lbl.setFont(new Font("Arial", Font.PLAIN, 15));
+        lbl.setForeground(new Color(71, 85, 105));
+        lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        campo.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        contenedor.add(lbl);
+        contenedor.add(Box.createVerticalStrut(4));
+        contenedor.add(campo);
+        return contenedor;
+    }
+
     private JTextField crearInput() {
         JTextField txt = new JTextField();
-        txt.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        txt.setFont(new Font("Arial", Font.PLAIN, 17));
         txt.setBorder(BorderFactory.createCompoundBorder(
                 new LineBorder(COLOR_BORDE, 1, true),
                 new EmptyBorder(5, 8, 5, 8)
@@ -932,21 +1068,102 @@ public class InterfazEquipo2 extends JFrame {
     }
 
     private void estilizarCampo(JComboBox<String> combo) {
-        combo.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        combo.setFont(new Font("Arial", Font.PLAIN, 17));
         combo.setBackground(Color.WHITE);
     }
 
     private JButton crearBoton(String texto, Color fondo) {
         JButton btn = new JButton(texto);
-        btn.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        btn.setFont(new Font("Arial", Font.BOLD, 16));
         btn.setBackground(fondo);
         btn.setForeground(Color.WHITE);
         btn.setFocusPainted(false);
         btn.setBorder(new EmptyBorder(8, 14, 8, 14));
         btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btn.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(java.awt.event.MouseEvent e) {
+                btn.setBackground(oscurecer(fondo, 0.82f));
+            }
+            @Override
+            public void mouseExited(java.awt.event.MouseEvent e) {
+                btn.setBackground(fondo);
+            }
+        });
         return btn;
     }
 
+    private static Color oscurecer(Color c, float factor) {
+        return new Color(
+                Math.max(0, Math.min(255, (int) (c.getRed() * factor))),
+                Math.max(0, Math.min(255, (int) (c.getGreen() * factor))),
+                Math.max(0, Math.min(255, (int) (c.getBlue() * factor))));
+    }
+
+
+    // Menú lateral: cada botón muestra solo su sección en el área de contenido
+    private JPanel crearMenuLateral() {
+        JPanel lateral = new JPanel();
+        lateral.setLayout(new BoxLayout(lateral, BoxLayout.Y_AXIS));
+        lateral.setBackground(COLOR_PRIMARIO);
+        lateral.setBorder(new EmptyBorder(20, 14, 20, 14));
+        lateral.setPreferredSize(new Dimension(215, 0));
+
+        JLabel lblMenu = new JLabel("SECCIONES");
+        lblMenu.setFont(new Font("Arial", Font.BOLD, 15));
+        lblMenu.setForeground(new Color(191, 219, 254));
+        lblMenu.setAlignmentX(Component.LEFT_ALIGNMENT);
+        lblMenu.setBorder(new EmptyBorder(0, 6, 12, 0));
+        lateral.add(lblMenu);
+
+        String[][] opciones = {
+            {"Consultar estado", "consulta"},
+            {"Solicitar / Cola / Liberar", "operaciones"},
+            {"Árbol de laboratorios", "arbol"},
+            {"Reservaciones", "reservaciones"},
+            {"Servicios externos", "servicios"}
+        };
+
+        for (String[] op : opciones) {
+            JButton btn = crearBotonMenu(op[0]);
+            botonesSeccion.put(op[1], btn);
+
+            btn.addActionListener(e -> mostrarSeccion(op[1]));
+
+            lateral.add(btn);
+            lateral.add(Box.createVerticalStrut(8));
+        }
+
+        mostrarSeccion("consulta");
+
+        return lateral;
+    }
+
+    // Cambia la sección visible y resalta el botón correspondiente del menú
+    private void mostrarSeccion(String clave) {
+        if (layoutCards == null || panelCards == null) return;
+        layoutCards.show(panelCards, clave);
+        for (Map.Entry<String, JButton> entrada : botonesSeccion.entrySet()) {
+            entrada.getValue().setBackground(
+                    entrada.getKey().equals(clave) ? COLOR_ACENTO : COLOR_PRIMARIO);
+        }
+    }
+
+    private JButton crearBotonMenu(String texto) {
+        JButton btn = new JButton(texto);
+        btn.setBackground(COLOR_PRIMARIO);
+        btn.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        btn.setFont(new Font("Arial", Font.BOLD, 16));
+        btn.setForeground(Color.WHITE);
+        btn.setFocusPainted(false);
+        btn.setOpaque(true);
+        btn.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(new Color(51, 78, 160), 1, true),
+                new EmptyBorder(8, 14, 8, 14)));
+        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        return btn;
+    }
 
     // ==================== SERVICIOS EXTERNOS ====================
     private void verificarServiciosExternos() {
@@ -990,7 +1207,7 @@ public class InterfazEquipo2 extends JFrame {
         filaEstado.setOpaque(false);
 
         lblEstadoServidor = new JLabel("⏳ Verificando servicios...");
-        lblEstadoServidor.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        lblEstadoServidor.setFont(new Font("Arial", Font.BOLD, 17));
         lblEstadoServidor.setForeground(COLOR_ALERTA);
 
         JButton btnVerificar = crearBoton("Verificar", COLOR_PRIMARIO);
@@ -1039,12 +1256,12 @@ public class InterfazEquipo2 extends JFrame {
             fila.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
 
             JLabel lblEtiqueta = new JLabel("• " + etiqueta + ":");
-            lblEtiqueta.setFont(new Font("Segoe UI", Font.BOLD, 12));
+            lblEtiqueta.setFont(new Font("Arial", Font.BOLD, 16));
             lblEtiqueta.setForeground(COLOR_TEXTO);
             lblEtiqueta.setPreferredSize(new Dimension(220, 24));
 
             JLabel lblUrl = new JLabel(url);
-            lblUrl.setFont(new Font("Consolas", Font.PLAIN, 12));
+            lblUrl.setFont(new Font("Arial", Font.PLAIN, 16));
             lblUrl.setForeground(COLOR_ACENTO);
 
             JButton btnAbrir = crearBoton("Abrir", COLOR_PRIMARIO);
@@ -1078,7 +1295,7 @@ public class InterfazEquipo2 extends JFrame {
           + "No existe:{ \"error\": \"El registro no existe.\", \"codigo\": 404 }             → código 404"
         );
         areaNota.setEditable(false);
-        areaNota.setFont(new Font("Consolas", Font.PLAIN, 12));
+        areaNota.setFont(new Font("Arial", Font.PLAIN, 16));
         areaNota.setBackground(new Color(248, 250, 252));
         areaNota.setBorder(new EmptyBorder(8, 10, 8, 10));
         cardNota.add(areaNota, BorderLayout.CENTER);

@@ -29,7 +29,7 @@ public class ValidadorReglas {
     }
 
     /**
-     * Regla RN-D04: Valida si una nueva reservación se empalma con alguna existente para el mismo equipo.
+     * Regla RN-D04: Valida si una nueva reservación se empalma con alguna existente para el mismo equipo. uwu
      */
     public boolean validarSinEmpalme(Reservacion nueva, List<Reservacion> existentes) {
         if (nueva == null) return false;
